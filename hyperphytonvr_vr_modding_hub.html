@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HyperPhytonVR — VR Modding Hub</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip для распаковки, инспекции и пересборки APK в браузере -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Шрифты Inter и JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 36px 36px;
+            background-attachment: fixed;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #000000; }
+        ::-webkit-scrollbar-thumb { background: #222222; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444444; }
+
+        .mono-card {
+            background-color: #0a0a0a;
+            border: 1px solid #222222;
+        }
+        .mono-input {
+            background-color: #111111;
+            border: 1px solid #333333;
+            color: #ffffff;
+        }
+        .mono-input:focus {
+            outline: none;
+            border-color: #ffffff;
+        }
+        .drop-active {
+            border-color: #ffffff !important;
+            background-color: #141414 !important;
+        }
+        .tab-panel {
+            animation: panelFade 0.2s ease-out forwards;
+        }
+        @keyframes panelFade {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes toastIn {
+            from { transform: translateX(110%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes toastOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(110%); opacity: 0; }
+        }
+        .toast-in { animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .toast-out { animation: toastOut 0.2s ease forwards; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-white selection:text-black">
+
+    <!-- Контейнер Toast-уведомлений -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Верхняя панель навигации -->
+    <header class="sticky top-0 z-40 bg-black/95 backdrop-blur-md border-b border-[#222222]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="min-h-[68px] py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <!-- Логотип слева -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('patcher')">
+                    <div class="w-9 h-9 rounded-lg bg-white text-black flex items-center justify-center font-mono font-extrabold text-sm tracking-tighter shrink-0">
+                        HP
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">HyperPhytonVR</span>
+                            <span class="px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest bg-[#111111] text-[#888888] border border-[#333333] rounded">VR Modding Hub</span>
+                        </div>
+                        <p class="text-[11px] font-mono text-[#888888]">Client-Side Binary Patcher &amp; Archive Toolkit</p>
+                    </div>
+                </div>
+
+                <!-- 3 навигационные вкладки справа -->
+                <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" aria-label="Разделы">
+                    <button data-tab="patcher" onclick="switchTab('patcher')" class="nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 bg-white text-black">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                        <span>APK Патчер (.so)</span>
+                    </button>
+
+                    <button data-tab="inspector" onclick="switchTab('inspector')" class="nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-[#888888] hover:text-white hover:bg-[#111111] border border-transparent">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <span>Инспектор APK / Архива</span>
+                    </button>
+
+                    <button data-tab="adb" onclick="switchTab('adb')" class="nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-[#888888] hover:text-white hover:bg-[#111111] border border-transparent">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <span>ADB Команды</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ============================================================== -->
+        <!-- ВКЛАДКА 1: APK ПАТЧЕР (.SO)                                    -->
+        <!-- ============================================================== -->
+        <section id="tab-patcher" class="tab-panel space-y-6">
+            <!-- Заголовок -->
+            <div class="mono-card rounded-xl p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">APK Патчер (.so) — Мульти-инжект и сборка</h1>
+                    <span class="px-2.5 py-1 text-[11px] font-mono bg-[#111111] text-[#888888] border border-[#333333] rounded">JSZip + WebCrypto RSA-2048</span>
+                </div>
+                <p class="text-sm text-[#888888] mt-2 leading-relaxed">
+                    Локальная модификация Android/Quest пакетов: распаковка целевого <code class="text-white font-mono bg-[#111111] px-1.5 py-0.5 rounded border border-[#222222]">.apk</code>, очистка старых подписей, внедрение или замена одной или нескольких нативных библиотек <code class="text-white font-mono bg-[#111111] px-1.5 py-0.5 rounded border border-[#222222]">.so</code> в режиме <code class="text-white font-mono">STORE</code> и генерация новой v1 JAR-подписи.
+                </p>
+            </div>
+
+            <!-- Две зоны загрузки файлов -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Зона 1: Целевой APK -->
+                <div class="mono-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+                    <div id="dropzone-apk" onclick="document.getElementById('input-apk').click()" class="cursor-pointer border-2 border-dashed border-[#333333] hover:border-white rounded-xl p-6 text-center transition-all flex flex-col items-center justify-center min-h-[175px] space-y-2.5">
+                        <input type="file" id="input-apk" accept=".apk,.zip" class="hidden" onchange="handleApkFile(this.files[0])">
+                        <div class="w-11 h-11 rounded-lg bg-[#111111] border border-[#333333] flex items-center justify-center text-white">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <div>
+                            <p class="text-sm sm:text-base font-bold text-white">1. Целевой APK файл игры</p>
+                            <p class="text-xs text-[#888888] mt-1">Перетащите <span class="font-mono text-white">.apk</span> сюда или нажмите для выбора</p>
+                        </div>
+                    </div>
+
+                    <!-- Карточка загруженного APK -->
+                    <div id="apk-info-card" class="hidden bg-[#111111] border border-[#333333] rounded-lg p-3.5 space-y-1.5 font-mono text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="apk-info-name" class="text-white font-bold truncate">game.apk</span>
+                            <button onclick="clearApkFile()" class="text-[#888888] hover:text-white px-1.5 py-0.5 rounded bg-black border border-[#222222]">Удалить</button>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#888888]">
+                            <span id="apk-info-size">0 MB</span>
+                            <span id="apk-info-hash" class="truncate max-w-[240px]" title="SHA-256">SHA-256: вычисление...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Зона 2: Мульти-загрузка .SO библиотек -->
+                <div class="mono-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+                    <div id="dropzone-so" onclick="document.getElementById('input-so').click()" class="cursor-pointer border-2 border-dashed border-[#333333] hover:border-white rounded-xl p-6 text-center transition-all flex flex-col items-center justify-center min-h-[175px] space-y-2.5">
+                        <input type="file" id="input-so" accept=".so" multiple class="hidden" onchange="handleSoFiles(this.files)">
+                        <div class="w-11 h-11 rounded-lg bg-[#111111] border border-[#333333] flex items-center justify-center text-white">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        </div>
+                        <div>
+                            <p class="text-sm sm:text-base font-bold text-white">2. Библиотеки модов (.SO) — мультивыбор</p>
+                            <p class="text-xs text-[#888888] mt-1">Перетащите один или несколько <span class="font-mono text-white">.so</span> файлов</p>
+                        </div>
+                    </div>
+
+                    <!-- Список добавленных .SO -->
+                    <div id="so-list-container" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                        <p id="so-empty-hint" class="text-xs font-mono text-[#888888] text-center py-2">Список .so библиотек пуст</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Расширенные настройки патчера -->
+            <div class="mono-card rounded-xl p-6 space-y-5">
+                <div class="flex items-center justify-between border-b border-[#222222] pb-3">
+                    <h2 class="text-sm font-mono font-bold uppercase tracking-wider text-white">Параметры сборки и инъекции</h2>
+                    <span id="so-counter-badge" class="text-xs font-mono text-[#888888]">Выбрано модов: 0</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Целевая архитектура ABI -->
+                    <div>
+                        <label for="cfg-abi" class="block text-[11px] font-mono text-[#888888] uppercase mb-1.5">Целевая архитектура (ABI)</label>
+                        <select id="cfg-abi" class="mono-input w-full rounded-lg px-3 py-2.5 text-xs sm:text-sm font-mono">
+                            <option value="arm64-v8a">arm64-v8a (Quest стандарт)</option>
+                            <option value="armeabi-v7a">armeabi-v7a (32-bit)</option>
+                            <option value="both">Обе архитектуры (arm64-v8a + armeabi-v7a)</option>
+                        </select>
+                    </div>
+
+                    <!-- Режим инъекции -->
+                    <div>
+                        <label for="cfg-inject-mode" class="block text-[11px] font-mono text-[#888888] uppercase mb-1.5">Режим инъекции</label>
+                        <select id="cfg-inject-mode" class="mono-input w-full rounded-lg px-3 py-2.5 text-xs sm:text-sm font-mono">
+                            <option value="add">Добавить как новый .so мод</option>
+                            <option value="replace">Заменить существующую библиотеку (при совпадении имени)</option>
+                        </select>
+                    </div>
+
+                    <!-- Пользовательский Alias ключа -->
+                    <div>
+                        <label for="cfg-key-alias" class="block text-[11px] font-mono text-[#888888] uppercase mb-1.5">Alias сертификата (CN)</label>
+                        <input id="cfg-key-alias" type="text" value="hyperphyton_key" placeholder="hyperphyton_key" class="mono-input w-full rounded-lg px-3 py-2.5 text-xs sm:text-sm font-mono">
+                    </div>
+                </div>
+
+                <!-- Чекбоксы опций -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <label class="flex items-start gap-3 bg-[#111111] border border-[#222222] hover:border-[#444444] rounded-lg p-3.5 cursor-pointer transition">
+                        <input id="opt-store" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-white rounded">
+                        <div class="text-xs">
+                            <p class="font-bold text-white">Принудительный STORE</p>
+                            <p class="text-[#888888] mt-0.5">Без сжатия для .so (требуется для dlopen)</p>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-3 bg-[#111111] border border-[#222222] hover:border-[#444444] rounded-lg p-3.5 cursor-pointer transition">
+                        <input id="opt-sign" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-white rounded">
+                        <div class="text-xs">
+                            <p class="font-bold text-white">Переподписать APK (v1 JAR)</p>
+                            <p class="text-[#888888] mt-0.5">WebCrypto RSA-2048 + PKCS#7 CERT.RSA</p>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-3 bg-[#111111] border border-[#222222] hover:border-[#444444] rounded-lg p-3.5 cursor-pointer transition">
+                        <input id="opt-modjson" type="checkbox" class="mt-0.5 w-4 h-4 accent-white rounded">
+                        <div class="text-xs">
+                            <p class="font-bold text-white">Добавить конфиг mod.json в assets/</p>
+                            <p class="text-[#888888] mt-0.5">Метаданные внедрённых библиотек</p>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Прогресс-бар -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-mono">
+                        <span id="patch-status-label" class="text-[#888888]">Готов к работе</span>
+                        <span id="patch-pct-label" class="text-white font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-[#222222]">
+                        <div id="patch-progress-bar" class="h-full w-0 bg-white transition-all duration-200"></div>
+                    </div>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button onclick="previewPatchChanges()" class="px-5 py-3 rounded-lg font-bold text-xs sm:text-sm bg-[#111111] hover:bg-[#1a1a1a] text-white border border-[#333333] transition active:scale-95">
+                            Предпросмотр изменений
+                        </button>
+
+                        <button onclick="runApkBuild()" class="px-6 py-3 rounded-lg font-bold text-xs sm:text-sm bg-white hover:bg-neutral-200 text-black transition active:scale-95 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            <span>Пропатчить и собрать APK</span>
+                        </button>
+
+                        <button id="btn-save-apk" onclick="downloadBuiltApk()" class="hidden px-5 py-3 rounded-lg font-bold text-xs sm:text-sm bg-black hover:bg-[#111111] text-white border border-white transition active:scale-95 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            <span id="btn-save-apk-text">Скачать patched.apk</span>
+                        </button>
+                    </div>
+
+                    <button onclick="resetPatcherAll()" class="text-xs font-mono text-[#888888] hover:text-white underline underline-offset-4 transition">
+                        Сбросить всё
+                    </button>
+                </div>
+
+                <!-- Сводка после сборки -->
+                <div id="build-summary" class="hidden bg-black border border-[#333333] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+                    <div>
+                        <span class="text-[#888888] block">ИТОГОВЫЙ ПАКЕТ</span>
+                        <span id="sum-name" class="text-white font-bold break-all">-</span>
+                    </div>
+                    <div>
+                        <span class="text-[#888888] block">РАЗМЕР ФАЙЛА</span>
+                        <span id="sum-size" class="text-white font-bold">-</span>
+                    </div>
+                    <div>
+                        <span class="text-[#888888] block">SHA-256 ИТОГОВОГО APK</span>
+                        <span id="sum-hash" class="text-[#888888] break-all">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Консоль логов -->
+            <div class="bg-black border border-[#222222] rounded-xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#0a0a0a] border-b border-[#222222] flex items-center justify-between">
+                    <span class="text-xs font-mono text-white font-semibold">Терминал сборки — stdout</span>
+                    <button onclick="clearPatchLog()" class="text-xs font-mono text-[#888888] hover:text-white">Очистить лог</button>
+                </div>
+                <div id="patch-log" class="p-4 font-mono text-xs h-64 overflow-y-auto space-y-1.5 text-neutral-300">
+                    <div class="text-[#888888]">[SYSTEM] Готов к работе. Выберите целевой .apk и одну или несколько .so библиотек.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- ВКЛАДКА 2: ИНСПЕКТОР APK / АРХИВА                              -->
+        <!-- ============================================================== -->
+        <section id="tab-inspector" class="tab-panel hidden space-y-6">
+            <div class="mono-card rounded-xl p-6 space-y-4">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white">Инспектор APK / Архива</h2>
+                    <p class="text-sm text-[#888888] mt-1">Локальный анализ структуры любого <code class="text-white font-mono">.apk</code> или <code class="text-white font-mono">.zip</code> файла: проверка нативных <code class="text-white font-mono">.so</code> библиотек, режима сжатия (<code class="text-white font-mono">STORE</code> / <code class="text-white font-mono">DEFLATE</code>), строк из <code class="text-white font-mono">AndroidManifest.xml</code> и извлечение отдельных файлов.</p>
+                </div>
+
+                <!-- Dropzone инспектора -->
+                <div id="dropzone-inspect" onclick="document.getElementById('input-inspect').click()" class="cursor-pointer border-2 border-dashed border-[#333333] hover:border-white rounded-xl p-6 text-center transition-all flex flex-col items-center justify-center min-h-[140px] space-y-2">
+                    <input type="file" id="input-inspect" accept=".apk,.zip" class="hidden" onchange="inspectArchiveFile(this.files[0])">
+                    <p class="text-sm sm:text-base font-bold text-white">Перетащите APK / ZIP файл для анализа или нажмите для выбора</p>
+                    <p id="inspect-filename-label" class="text-xs font-mono text-[#888888]">Файл не загружен</p>
+                </div>
+            </div>
+
+            <!-- Сводная статистика инспектора -->
+            <div id="inspect-stats-grid" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="mono-card rounded-xl p-4">
+                    <span class="text-[11px] font-mono text-[#888888] uppercase">Всего файлов</span>
+                    <p id="stat-total-files" class="text-2xl font-extrabold text-white mt-1 font-mono">0</p>
+                </div>
+                <div class="mono-card rounded-xl p-4">
+                    <span class="text-[11px] font-mono text-[#888888] uppercase">Размер (распак.)</span>
+                    <p id="stat-total-size" class="text-2xl font-extrabold text-white mt-1 font-mono">0 MB</p>
+                </div>
+                <div class="mono-card rounded-xl p-4">
+                    <span class="text-[11px] font-mono text-[#888888] uppercase">Нативных .so</span>
+                    <p id="stat-so-count" class="text-2xl font-extrabold text-white mt-1 font-mono">0</p>
+                </div>
+                <div class="mono-card rounded-xl p-4">
+                    <span class="text-[11px] font-mono text-[#888888] uppercase">Подпись META-INF</span>
+                    <p id="stat-sign-status" class="text-lg font-extrabold text-white mt-1.5 font-mono">-</p>
+                </div>
+            </div>
+
+            <!-- Подвкладки и содержимое инспектора -->
+            <div id="inspect-workspace" class="hidden mono-card rounded-xl p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#222222] pb-4">
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="switchInspectSubtab('so', this)" class="inspect-sub-btn px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-black transition">
+                            Нативные библиотеки (.so)
+                        </button>
+                        <button onclick="switchInspectSubtab('manifest', this)" class="inspect-sub-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#111111] text-[#888888] hover:text-white border border-[#222222] transition">
+                            AndroidManifest.xml (Строки)
+                        </button>
+                        <button onclick="switchInspectSubtab('all', this)" class="inspect-sub-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#111111] text-[#888888] hover:text-white border border-[#222222] transition">
+                            Все файлы архива
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Вид 1: Нативные библиотеки (.so) -->
+                <div id="inspect-view-so" class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse font-mono text-xs">
+                        <thead>
+                            <tr class="border-b border-[#222222] text-[#888888]">
+                                <th class="py-2.5 px-3">Путь библиотеки</th>
+                                <th class="py-2.5 px-3">Архитектура</th>
+                                <th class="py-2.5 px-3">Размер</th>
+                                <th class="py-2.5 px-3">Сжатие</th>
+                                <th class="py-2.5 px-3 text-right">Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inspect-so-tbody" class="divide-y divide-[#1a1a1a]"></tbody>
+                    </table>
+                </div>
+
+                <!-- Вид 2: AndroidManifest.xml (Строки) -->
+                <div id="inspect-view-manifest" class="hidden space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <p class="text-xs text-[#888888]">Извлечённые читаемые ASCII / UTF-16LE строки из бинарного <code class="text-white">AndroidManifest.xml</code> (имя пакета, разрешения, активности):</p>
+                        <input id="manifest-filter-input" type="text" oninput="filterManifestStrings()" placeholder="Фильтр строк (например: permission, activity)..." class="mono-input rounded-lg px-3 py-1.5 text-xs font-mono sm:w-72">
+                    </div>
+                    <div id="manifest-strings-box" class="bg-black border border-[#222222] rounded-lg p-4 font-mono text-xs h-80 overflow-y-auto space-y-1 text-neutral-200"></div>
+                </div>
+
+                <!-- Вид 3: Все файлы архива -->
+                <div id="inspect-view-all" class="hidden space-y-3">
+                    <input id="archive-search-input" type="text" oninput="renderAllArchiveFiles()" placeholder="Поиск по пути файла внутри APK..." class="mono-input w-full rounded-lg px-3.5 py-2 text-xs font-mono">
+                    <div class="overflow-x-auto max-h-96 overflow-y-auto border border-[#222222] rounded-lg">
+                        <table class="w-full text-left border-collapse font-mono text-xs">
+                            <thead class="bg-[#111111] sticky top-0">
+                                <tr class="border-b border-[#222222] text-[#888888]">
+                                    <th class="py-2.5 px-3">Файл</th>
+                                    <th class="py-2.5 px-3">Размер</th>
+                                    <th class="py-2.5 px-3 text-right">Извлечь</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inspect-all-tbody" class="divide-y divide-[#1a1a1a]"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- ВКЛАДКА 3: ADB КОМАНДЫ                                         -->
+        <!-- ============================================================== -->
+        <section id="tab-adb" class="tab-panel hidden space-y-6">
+            <!-- Панель параметров -->
+            <div class="mono-card rounded-xl p-6 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-white">ADB Команды и интерактивная консоль</h2>
+                        <p class="text-sm text-[#888888] mt-1">Измените Package Name или IP-адрес шлема — все команды ниже перестроятся автоматически.</p>
+                    </div>
+                    <!-- Быстрые пресеты -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="applyAdbPreset('com.AnotherAxiom.GorillaTag')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">Gorilla Tag</button>
+                        <button onclick="applyAdbPreset('com.TrassGames.Yeeps')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">Yeeps</button>
+                        <button onclick="applyAdbPreset('com.StressLevelZero.BONELAB')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">BONELAB</button>
+                        <button onclick="applyAdbPreset('com.beatgames.beatsaber')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">Beat Saber</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                    <div>
+                        <label for="adb-pkg" class="block text-[11px] font-mono text-[#888888] uppercase mb-1.5">Package Name</label>
+                        <input id="adb-pkg" type="text" value="com.AnotherAxiom.GorillaTag" oninput="renderAdbCards()" class="mono-input w-full rounded-lg px-3.5 py-2.5 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label for="adb-ip" class="block text-[11px] font-mono text-[#888888] uppercase mb-1.5">Quest IP-адрес (Wireless ADB)</label>
+                        <input id="adb-ip" type="text" value="192.168.1.100:5555" oninput="renderAdbCards()" class="mono-input w-full rounded-lg px-3.5 py-2.5 text-sm font-mono">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Карточки категорий ADB команд -->
+            <div id="adb-categories-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+
+            <!-- Интерактивный симулятор ADB терминала снизу -->
+            <div class="bg-black border border-[#222222] rounded-xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#0a0a0a] border-b border-[#222222] flex items-center justify-between">
+                    <span class="text-xs font-mono text-white font-semibold">Интерактивный монохромный ADB терминал</span>
+                    <button onclick="document.getElementById('adb-terminal-log').innerHTML = '<div class=\'text-[#888888]\'>Терминал очищен.</div>'" class="text-xs font-mono text-[#888888] hover:text-white">Очистить</button>
+                </div>
+                <div id="adb-terminal-log" class="p-4 font-mono text-xs h-44 overflow-y-auto space-y-1.5 text-neutral-300">
+                    <div class="text-[#888888]">Нажмите «Тест в консоли» на любой карточке выше или введите команду вручную ниже.</div>
+                </div>
+                <form onsubmit="runManualAdbInput(event)" class="border-t border-[#222222] flex items-center bg-[#0a0a0a] px-3 py-2">
+                    <span class="text-white font-mono text-xs mr-2">$</span>
+                    <input id="adb-cli-input" type="text" placeholder="adb devices / adb install -r patched_game.apk..." class="flex-1 bg-transparent text-xs font-mono text-white focus:outline-none">
+                    <button type="submit" class="px-3.5 py-1.5 rounded bg-white hover:bg-neutral-200 text-black text-xs font-mono font-bold transition">Выполнить</button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Подвал -->
+    <footer class="border-t border-[#222222] bg-black mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-[#888888]">
+            <div><span class="text-white font-bold">HyperPhytonVR</span> — VR Modding Hub</div>
+            <div>MONOCHROME EDITION • 100% LOCAL BROWSER EXECUTION</div>
+        </div>
+    </footer>
+
+    <!-- ============================================================== -->
+    <!-- JAVASCRIPT ЛОГИКА                                              -->
+    <!-- ============================================================== -->
+    <script>
+        // ==========================================
+        // 1. НАВИГАЦИЯ И TOAST-УВЕДОМЛЕНИЯ
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = 'nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 bg-white text-black';
+                } else {
+                    btn.className = 'nav-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-[#888888] hover:text-white hover:bg-[#111111] border border-transparent';
+                }
+            });
+        }
+
+        function showToast(title, message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto w-full bg-[#0a0a0a] border border-[#333333] rounded-xl p-3.5 shadow-2xl flex items-start gap-3 toast-in';
+            toast.innerHTML = `
+                <div class="w-6 h-6 rounded bg-white text-black flex items-center justify-center shrink-0 font-mono text-[11px] font-bold">HP</div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-bold text-white">${title}</p>
+                    <p class="text-[11px] text-[#888888] mt-0.5 leading-relaxed break-words">${message}</p>
+                </div>
+                <button onclick="dismissToast(this.parentElement)" class="text-[#888888] hover:text-white text-xs">✕</button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => dismissToast(toast), 3600);
+        }
+
+        function dismissToast(el) {
+            if (!el || !el.parentElement) return;
+            el.classList.remove('toast-in');
+            el.classList.add('toast-out');
+            setTimeout(() => el.remove(), 200);
+        }
+
+        function copyText(text, btnEl = null) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+
+            if (btnEl) {
+                const prev = btnEl.textContent;
+                btnEl.textContent = 'Скопировано';
+                setTimeout(() => { btnEl.textContent = prev; }, 1400);
+            }
+            showToast('Скопировано в буфер', text.length > 65 ? text.slice(0, 65) + '...' : text);
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        async function computeSha256Hex(buffer) {
+            const hashBuf = await window.crypto.subtle.digest('SHA-256', buffer);
+            return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function computeSha256Base64(uint8Arr) {
+            const hashBuf = await window.crypto.subtle.digest('SHA-256', uint8Arr);
+            const bytes = new Uint8Array(hashBuf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin);
+        }
+
+        function bindDropzone(zoneId, onDropFiles) {
+            const zone = document.getElementById(zoneId);
+            if (!zone) return;
+            ['dragenter', 'dragover'].forEach(evt => {
+                zone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    zone.classList.add('drop-active');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                zone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    zone.classList.remove('drop-active');
+                });
+            });
+            zone.addEventListener('drop', e => {
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    onDropFiles(e.dataTransfer.files);
+                }
+            });
+        }
+
+        // ==========================================
+        // 2. ВКЛАДКА 1: APK ПАТЧЕР (.SO)
+        // ==========================================
+        let targetApkFile = null;
+        let modSoItems = []; // [{ id, file, name, size, hash }]
+        let builtApkBlob = null;
+        let builtApkFilename = 'patched_game.apk';
+
+        function appendPatchLog(msg, cls = 'text-neutral-300') {
+            const box = document.getElementById('patch-log');
+            const line = document.createElement('div');
+            const time = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+            line.className = cls;
+            line.textContent = `[${time}] ${msg}`;
+            box.appendChild(line);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function clearPatchLog() {
+            document.getElementById('patch-log').innerHTML = '<div class="text-[#888888]">[SYSTEM] Лог очищен.</div>';
+        }
+
+        function updateProgress(pct, label) {
+            document.getElementById('patch-progress-bar').style.width = `${pct}%`;
+            document.getElementById('patch-pct-label').textContent = `${pct}%`;
+            document.getElementById('patch-status-label').textContent = label;
+        }
+
+        async function handleApkFile(file) {
+            if (!file) return;
+            targetApkFile = file;
+            builtApkBlob = null;
+            document.getElementById('btn-save-apk').classList.add('hidden');
+            document.getElementById('build-summary').classList.add('hidden');
+
+            document.getElementById('apk-info-name').textContent = file.name;
+            document.getElementById('apk-info-size').textContent = formatBytes(file.size);
+            document.getElementById('apk-info-hash').textContent = 'SHA-256: вычисление...';
+            document.getElementById('apk-info-card').classList.remove('hidden');
+
+            appendPatchLog(`[APK] Загружен целевой файл: ${file.name} (${formatBytes(file.size)})`, 'text-white');
+
+            const buf = await file.arrayBuffer();
+            const hash = await computeSha256Hex(buf);
+            document.getElementById('apk-info-hash').textContent = `SHA-256: ${hash}`;
+            document.getElementById('apk-info-hash').title = hash;
+        }
+
+        function clearApkFile() {
+            targetApkFile = null;
+            builtApkBlob = null;
+            document.getElementById('input-apk').value = '';
+            document.getElementById('apk-info-card').classList.add('hidden');
+            document.getElementById('btn-save-apk').classList.add('hidden');
+            document.getElementById('build-summary').classList.add('hidden');
+            appendPatchLog('[APK] Целевой APK удалён из очереди.', 'text-[#888888]');
+        }
+
+        async function handleSoFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            builtApkBlob = null;
+            document.getElementById('btn-save-apk').classList.add('hidden');
+            document.getElementById('build-summary').classList.add('hidden');
+
+            for (const file of Array.from(fileList)) {
+                const buf = await file.arrayBuffer();
+                const hash = await computeSha256Hex(buf);
+                const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+
+                // Если файл с таким же именем уже в списке — обновляем его
+                const existingIdx = modSoItems.findIndex(item => item.name === file.name);
+                const itemObj = { id, file, name: file.name, size: file.size, hash };
+                if (existingIdx !== -1) {
+                    modSoItems[existingIdx] = itemObj;
+                    appendPatchLog(`[MOD] Обновлён в очереди: ${file.name} (${formatBytes(file.size)})`, 'text-white');
+                } else {
+                    modSoItems.push(itemObj);
+                    appendPatchLog(`[MOD] Добавлен в очередь: ${file.name} (${formatBytes(file.size)})`, 'text-white');
+                }
+            }
+            document.getElementById('input-so').value = '';
+            renderSoList();
+        }
+
+        function removeSoItem(id) {
+            const removed = modSoItems.find(i => i.id === id);
+            modSoItems = modSoItems.filter(i => i.id !== id);
+            if (removed) {
+                appendPatchLog(`[MOD] Удалён из очереди: ${removed.name}`, 'text-[#888888]');
+            }
+            renderSoList();
+        }
+
+        function renderSoList() {
+            const container = document.getElementById('so-list-container');
+            document.getElementById('so-counter-badge').textContent = `Выбрано модов: ${modSoItems.length}`;
+
+            if (modSoItems.length === 0) {
+                container.innerHTML = '<p class="text-xs font-mono text-[#888888] text-center py-2">Список .so библиотек пуст</p>';
+                return;
+            }
+
+            container.innerHTML = modSoItems.map(item => `
+                <div class="bg-[#111111] border border-[#333333] rounded-lg p-2.5 font-mono text-xs flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-white font-bold truncate">${item.name}</span>
+                            <span class="text-[11px] text-[#888888] shrink-0">(${formatBytes(item.size)})</span>
+                        </div>
+                        <p class="text-[10px] text-[#888888] truncate mt-0.5">SHA-256: ${item.hash}</p>
+                    </div>
+                    <button onclick="removeSoItem('${item.id}')" class="shrink-0 text-[#888888] hover:text-white px-2 py-1 rounded bg-black border border-[#222222] text-[11px]">
+                        Удалить
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function getTargetAbis() {
+            const val = document.getElementById('cfg-abi').value;
+            if (val === 'both') return ['arm64-v8a', 'armeabi-v7a'];
+            return [val];
+        }
+
+        // Предпросмотр изменений в консоли перед сборкой
+        async function previewPatchChanges() {
+            if (!targetApkFile) {
+                showToast('Не выбран APK', 'Сначала выберите целевой .apk файл.');
+                return;
+            }
+            if (modSoItems.length === 0) {
+                showToast('Не выбраны .so моды', 'Добавьте хотя бы один .so файл.');
+                return;
+            }
+
+            const abis = getTargetAbis();
+            const mode = document.getElementById('cfg-inject-mode').value;
+            const signEnabled = document.getElementById('opt-sign').checked;
+            const modJsonEnabled = document.getElementById('opt-modjson').checked;
+
+            appendPatchLog('--- ПРЕДПРОСМОТР ПЛАНИРУЕМЫХ ИЗМЕНЕНИЙ ---', 'text-white font-bold');
+            try {
+                const zip = await JSZip.loadAsync(await targetApkFile.arrayBuffer());
+                const existingFiles = Object.keys(zip.files);
+
+                const oldMeta = existingFiles.filter(p => {
+                    const u = p.toUpperCase();
+                    return u === 'META-INF/MANIFEST.MF' || (u.startsWith('META-INF/') && (u.endsWith('.SF') || u.endsWith('.RSA') || u.endsWith('.DSA')));
+                });
+                appendPatchLog(`[REMOVE] Будут удалены старые файлы подписи (${oldMeta.length}): ${oldMeta.join(', ') || 'нет'}`, 'text-[#888888]');
+
+                for (const abi of abis) {
+                    for (const mod of modSoItems) {
+                        const destPath = `lib/${abi}/${mod.name}`;
+                        const exists = existingFiles.includes(destPath);
+                        if (exists && mode === 'replace') {
+                            appendPatchLog(`[OVERWRITE] Замена существующей библиотеки: ${destPath}`, 'text-white');
+                        } else if (exists && mode === 'add') {
+                            appendPatchLog(`[OVERWRITE-WARN] Файл ${destPath} уже есть в APK и будет перезаписан`, 'text-neutral-300');
+                        } else {
+                            appendPatchLog(`[ADD] Внедрение новой библиотеки: ${destPath}`, 'text-white');
+                        }
+                    }
+                }
+
+                if (modJsonEnabled) {
+                    appendPatchLog('[ADD] Генерация конфигурации: assets/mod.json', 'text-neutral-300');
+                }
+                if (signEnabled) {
+                    const alias = document.getElementById('cfg-key-alias').value.trim() || 'hyperphyton_key';
+                    appendPatchLog(`[SIGN] Генерация новых файлов подписи (CN=${alias}): META-INF/MANIFEST.MF, META-INF/CERT.SF, META-INF/CERT.RSA`, 'text-white');
+                }
+                appendPatchLog('--- КОНЕЦ ПРЕДПРОСМОТРА ---', 'text-white font-bold');
+            } catch (err) {
+                appendPatchLog(`[ERROR] Не удалось прочитать APK для предпросмотра: ${err.message}`, 'text-white');
+            }
+        }
+
+        // ASN.1 / DER построение самоподписанного X.509 и PKCS#7 SignedData (Android v1 JAR Signature)
+        function derLen(len) {
+            if (len < 0x80) return new Uint8Array([len]);
+            const arr = [];
+            let v = len;
+            while (v > 0) { arr.unshift(v & 0xff); v >>= 8; }
+            return new Uint8Array([0x80 | arr.length, ...arr]);
+        }
+        function derNode(tag, body) {
+            const l = derLen(body.length);
+            const res = new Uint8Array(1 + l.length + body.length);
+            res[0] = tag;
+            res.set(l, 1);
+            res.set(body, 1 + l.length);
+            return res;
+        }
+        function joinBytes(...parts) {
+            const sum = parts.reduce((a, b) => a + b.length, 0);
+            const out = new Uint8Array(sum);
+            let off = 0;
+            for (const p of parts) { out.set(p, off); off += p.length; }
+            return out;
+        }
+
+        async function generatePkcs7Signature(certSfBytes, keyPair, aliasName) {
+            const spki = new Uint8Array(await window.crypto.subtle.exportKey('spki', keyPair.publicKey));
+            const version = derNode(0xA0, derNode(0x02, new Uint8Array([0x02])));
+            const serial = derNode(0x02, new Uint8Array([0x01, 0x48, 0x50, 0x56, 0x52]));
+            const sha256RsaAlg = derNode(0x30, joinBytes(
+                new Uint8Array([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B]),
+                new Uint8Array([0x05, 0x00])
+            ));
+
+            const attrCN = derNode(0x31, derNode(0x30, joinBytes(
+                new Uint8Array([0x06, 0x03, 0x55, 0x04, 0x03]),
+                derNode(0x0C, new TextEncoder().encode(aliasName))
+            )));
+            const dn = derNode(0x30, attrCN);
+            const validity = derNode(0x30, joinBytes(
+                derNode(0x17, new TextEncoder().encode('250101000000Z')),
+                derNode(0x17, new TextEncoder().encode('491231235959Z'))
+            ));
+
+            const tbsCert = derNode(0x30, joinBytes(version, serial, sha256RsaAlg, dn, validity, dn, spki));
+            const certSig = new Uint8Array(await window.crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, tbsCert));
+            const fullCert = derNode(0x30, joinBytes(tbsCert, sha256RsaAlg, derNode(0x03, joinBytes(new Uint8Array([0x00]), certSig))));
+
+            const sfSig = new Uint8Array(await window.crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, certSfBytes));
+            const sha256Alg = derNode(0x30, joinBytes(
+                new Uint8Array([0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01]),
+                new Uint8Array([0x05, 0x00])
+            ));
+            const rsaAlg = derNode(0x30, joinBytes(
+                new Uint8Array([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01]),
+                new Uint8Array([0x05, 0x00])
+            ));
+
+            const signerInfo = derNode(0x30, joinBytes(
+                derNode(0x02, new Uint8Array([0x01])),
+                derNode(0x30, joinBytes(dn, serial)),
+                sha256Alg,
+                rsaAlg,
+                derNode(0x04, sfSig)
+            ));
+
+            const signedData = derNode(0x30, joinBytes(
+                derNode(0x02, new Uint8Array([0x01])),
+                derNode(0x31, sha256Alg),
+                derNode(0x30, new Uint8Array([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01])),
+                derNode(0xA0, fullCert),
+                derNode(0x31, signerInfo)
+            ));
+
+            return derNode(0x30, joinBytes(
+                new Uint8Array([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02]),
+                derNode(0xA0, signedData)
+            ));
+        }
+
+        // Главный процесс сборки пропатченного APK
+        async function runApkBuild() {
+            if (!targetApkFile) {
+                showToast('Не выбран APK', 'Загрузите целевой .apk файл игры.');
+                return;
+            }
+            if (modSoItems.length === 0) {
+                showToast('Нет .so файлов', 'Добавьте хотя бы одну библиотеку .so.');
+                return;
+            }
+
+            const abis = getTargetAbis();
+            const injectMode = document.getElementById('cfg-inject-mode').value;
+            const useStore = document.getElementById('opt-store').checked;
+            const useSign = document.getElementById('opt-sign').checked;
+            const addModJson = document.getElementById('opt-modjson').checked;
+            const keyAlias = document.getElementById('cfg-key-alias').value.trim() || 'hyperphyton_key';
+
+            try {
+                updateProgress(10, 'Распаковка исходного APK...');
+                appendPatchLog(`[BUILD] Начало сборки на базе ${targetApkFile.name}...`, 'text-white font-bold');
+
+                const oldZip = await JSZip.loadAsync(await targetApkFile.arrayBuffer());
+                const newZip = new JSZip();
+                const oldPaths = Object.keys(oldZip.files);
+
+                // Определяем пути, которые будут заменены в режиме 'replace'
+                const targetSoPathsSet = new Set();
+                for (const abi of abis) {
+                    for (const mod of modSoItems) {
+                        targetSoPathsSet.add(`lib/${abi}/${mod.name}`);
+                    }
+                }
+
+                updateProgress(30, 'Копирование ресурсов и очистка старых подписей...');
+                let strippedSignatures = 0;
+
+                for (const path of oldPaths) {
+                    const entry = oldZip.files[path];
+                    if (entry.dir) continue;
+
+                    const upper = path.toUpperCase();
+                    if (
+                        upper === 'META-INF/MANIFEST.MF' ||
+                        (upper.startsWith('META-INF/') && (upper.endsWith('.SF') || upper.endsWith('.RSA') || upper.endsWith('.DSA') || upper.endsWith('.EC')))
+                    ) {
+                        strippedSignatures++;
+                        continue;
+                    }
+
+                    // Если выбран режим замены и файл совпадает по имени с одним из модов — пропускаем старый
+                    if (injectMode === 'replace' && targetSoPathsSet.has(path)) {
+                        appendPatchLog(`[REPLACE] Удалена оригинальная библиотека: ${path}`, 'text-[#888888]');
+                        continue;
+                    }
+
+                    const data = await entry.async('uint8array');
+                    const keepUncompressed = (useStore && path.startsWith('lib/') && path.endsWith('.so')) || path === 'resources.arsc';
+                    newZip.file(path, data, { compression: keepUncompressed ? 'STORE' : 'DEFLATE' });
+                }
+
+                appendPatchLog(`[CLEAN] Удалено старых сертификатов META-INF: ${strippedSignatures}`, 'text-[#888888]');
+
+                // Внедрение выбранных .so библиотек
+                updateProgress(52, 'Внедрение нативных .so библиотек...');
+                for (const abi of abis) {
+                    for (const mod of modSoItems) {
+                        const modBytes = new Uint8Array(await mod.file.arrayBuffer());
+                        const dest = `lib/${abi}/${mod.name}`;
+                        newZip.file(dest, modBytes, { compression: useStore ? 'STORE' : 'DEFLATE' });
+                        appendPatchLog(`[INJECT] ${dest} (${formatBytes(modBytes.length)}, ${useStore ? 'STORE' : 'DEFLATE'})`, 'text-white');
+                    }
+                }
+
+                // Опциональный конфиг assets/mod.json
+                if (addModJson) {
+                    const modConfig = {
+                        builder: 'HyperPhytonVR APK Patcher',
+                        createdAt: new Date().toISOString(),
+                        targetAbis: abis,
+                        injectionMode: injectMode,
+                        libraries: modSoItems.map(m => ({ name: m.name, size: m.size, sha256: m.hash }))
+                    };
+                    newZip.file('assets/mod.json', JSON.stringify(modConfig, null, 2), { compression: 'DEFLATE' });
+                    appendPatchLog('[ASSETS] Записан файл конфигурации assets/mod.json', 'text-neutral-300');
+                }
+
+                // v1 JAR Signing через WebCrypto API
+                if (useSign) {
+                    updateProgress(72, 'Расчёт SHA-256 и генерация RSA-2048 ключа...');
+                    appendPatchLog(`[SIGN] Генерация RSA-2048 подписи (CN=${keyAlias})...`, 'text-neutral-300');
+
+                    let manifestStr = `Manifest-Version: 1.0\r\nCreated-By: HyperPhytonVR (${keyAlias})\r\n\r\n`;
+                    let sfBodyStr = '';
+
+                    const allNewPaths = Object.keys(newZip.files).filter(p => !newZip.files[p].dir);
+                    for (const p of allNewPaths) {
+                        const bytes = await newZip.files[p].async('uint8array');
+                        const digestB64 = await computeSha256Base64(bytes);
+                        const entryBlock = `Name: ${p}\r\nSHA-256-Digest: ${digestB64}\r\n\r\n`;
+                        manifestStr += entryBlock;
+
+                        const entryDigestB64 = await computeSha256Base64(new TextEncoder().encode(entryBlock));
+                        sfBodyStr += `Name: ${p}\r\nSHA-256-Digest: ${entryDigestB64}\r\n\r\n`;
+                    }
+
+                    const manifestBytes = new TextEncoder().encode(manifestStr);
+                    const manifestHashB64 = await computeSha256Base64(manifestBytes);
+
+                    const certSfStr =
+                        `Signature-Version: 1.0\r\n` +
+                        `Created-By: HyperPhytonVR (${keyAlias})\r\n` +
+                        `SHA-256-Digest-Manifest: ${manifestHashB64}\r\n\r\n` +
+                        sfBodyStr;
+                    const certSfBytes = new TextEncoder().encode(certSfStr);
+
+                    const keyPair = await window.crypto.subtle.generateKey(
+                        {
+                            name: 'RSASSA-PKCS1-v1_5',
+                            modulusLength: 2048,
+                            publicExponent: new Uint8Array([1, 0, 1]),
+                            hash: 'SHA-256'
+                        },
+                        true,
+                        ['sign', 'verify']
+                    );
+
+                    const certRsaBytes = await generatePkcs7Signature(certSfBytes, keyPair, keyAlias);
+
+                    newZip.file('META-INF/MANIFEST.MF', manifestBytes, { compression: 'DEFLATE' });
+                    newZip.file('META-INF/CERT.SF', certSfBytes, { compression: 'DEFLATE' });
+                    newZip.file('META-INF/CERT.RSA', certRsaBytes, { compression: 'DEFLATE' });
+
+                    appendPatchLog(`[SIGN] Созданы MANIFEST.MF, CERT.SF и CERT.RSA (${certRsaBytes.length} байт)`, 'text-white');
+                }
+
+                updateProgress(92, 'Упаковка итогового APK...');
+                builtApkBlob = await newZip.generateAsync({
+                    type: 'blob',
+                    mimeType: 'application/vnd.android.package-archive'
+                });
+
+                const cleanBase = targetApkFile.name.replace(/\.apk$/i, '');
+                builtApkFilename = `patched_${cleanBase}.apk`;
+                const finalHash = await computeSha256Hex(await builtApkBlob.arrayBuffer());
+
+                updateProgress(100, 'Сборка успешно завершена');
+                appendPatchLog(`[SUCCESS] Готов файл: ${builtApkFilename} (${formatBytes(builtApkBlob.size)})`, 'text-white font-bold');
+
+                // Обновление UI кнопки скачивания и сводки
+                const saveBtn = document.getElementById('btn-save-apk');
+                document.getElementById('btn-save-apk-text').textContent = `Скачать ${builtApkFilename}`;
+                saveBtn.classList.remove('hidden');
+
+                document.getElementById('sum-name').textContent = builtApkFilename;
+                document.getElementById('sum-size').textContent = `${formatBytes(builtApkBlob.size)} (${builtApkBlob.size} байт)`;
+                document.getElementById('sum-hash').textContent = finalHash;
+                document.getElementById('build-summary').classList.remove('hidden');
+
+                showToast('Сборка завершена', `Файл ${builtApkFilename} готов к скачиванию.`);
+                downloadBuiltApk();
+            } catch (err) {
+                updateProgress(0, 'Ошибка сборки');
+                appendPatchLog(`[ERROR] ${err.message}`, 'text-white font-bold');
+                showToast('Ошибка сборки APK', err.message);
+            }
+        }
+
+        function downloadBuiltApk() {
+            if (!builtApkBlob) return;
+            const url = URL.createObjectURL(builtApkBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = builtApkFilename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function resetPatcherAll() {
+            clearApkFile();
+            modSoItems = [];
+            renderSoList();
+            updateProgress(0, 'Готов к работе');
+            clearPatchLog();
+        }
+
+        // ==========================================
+        // 3. ВКЛАДКА 2: ИНСПЕКТОР APK / АРХИВА
+        // ==========================================
+        let inspectedZip = null;
+        let inspectedEntries = []; // [{ path, size, compressedSize, method, entry }]
+        let manifestExtractedStrings = [];
+
+        async function inspectArchiveFile(file) {
+            if (!file) return;
+            try {
+                document.getElementById('inspect-filename-label').textContent = `Анализ: ${file.name} (${formatBytes(file.size)})...`;
+                const zip = await JSZip.loadAsync(await file.arrayBuffer());
+                inspectedZip = zip;
+                inspectedEntries = [];
+
+                let totalUncompressed = 0;
+                let hasMetaInfCert = false;
+
+                for (const path of Object.keys(zip.files)) {
+                    const entry = zip.files[path];
+                    if (entry.dir) continue;
+
+                    const rawData = entry._data || {};
+                    const uncompSize = rawData.uncompressedSize || 0;
+                    const compSize = rawData.compressedSize || 0;
+                    // В JSZip внутренний код сжатия: 0 (0x00) = STORE, 8 (0x08) = DEFLATE
+                    const compMethod = rawData.compression && rawData.compression.magic === '\x08\x00' ? 'DEFLATE' : (compSize === uncompSize ? 'STORE' : 'DEFLATE');
+
+                    totalUncompressed += uncompSize;
+                    const upper = path.toUpperCase();
+                    if (upper.startsWith('META-INF/') && (upper.endsWith('.RSA') || upper.endsWith('.DSA') || upper.endsWith('.EC') || upper.endsWith('.SF'))) {
+                        hasMetaInfCert = true;
+                    }
+
+                    inspectedEntries.push({
+                        path,
+                        size: uncompSize,
+                        compressedSize: compSize,
+                        method: compMethod,
+                        entry
+                    });
+                }
+
+                const soEntries = inspectedEntries.filter(e => e.path.endsWith('.so'));
+
+                document.getElementById('inspect-filename-label').textContent = `Загружен: ${file.name} (${formatBytes(file.size)})`;
+                document.getElementById('stat-total-files').textContent = inspectedEntries.length;
+                document.getElementById('stat-total-size').textContent = formatBytes(totalUncompressed);
+                document.getElementById('stat-so-count').textContent = soEntries.length;
+                document.getElementById('stat-sign-status').textContent = hasMetaInfCert ? 'Подписан (META-INF)' : 'Не подписан';
+
+                document.getElementById('inspect-stats-grid').classList.remove('hidden');
+                document.getElementById('inspect-workspace').classList.remove('hidden');
+
+                renderInspectorSoTable(soEntries);
+                await extractManifestStrings(zip);
+                renderAllArchiveFiles();
+
+                showToast('Архив проанализирован', `Найдено файлов: ${inspectedEntries.length}, библиотек .so: ${soEntries.length}`);
+            } catch (err) {
+                showToast('Ошибка чтения архива', err.message);
+            }
+        }
+
+        function switchInspectSubtab(viewName, btnEl) {
+            ['so', 'manifest', 'all'].forEach(v => {
+                document.getElementById(`inspect-view-${v}`).classList.add('hidden');
+            });
+            document.getElementById(`inspect-view-${viewName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.inspect-sub-btn').forEach(b => {
+                b.className = 'inspect-sub-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#111111] text-[#888888] hover:text-white border border-[#222222] transition';
+            });
+            btnEl.className = 'inspect-sub-btn px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-black transition';
+        }
+
+        function renderInspectorSoTable(soEntries) {
+            const tbody = document.getElementById('inspect-so-tbody');
+            if (soEntries.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#888888]">Нативные .so библиотеки в архиве не найдены.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = soEntries.map(item => {
+                const parts = item.path.split('/');
+                const abi = parts.length >= 2 && parts[0] === 'lib' ? parts[1] : 'unknown';
+                const isStore = item.method === 'STORE';
+
+                return `
+                    <tr class="hover:bg-[#111111] transition">
+                        <td class="py-2.5 px-3 text-white font-semibold break-all">${item.path}</td>
+                        <td class="py-2.5 px-3 text-[#888888]">${abi}</td>
+                        <td class="py-2.5 px-3 text-neutral-300">${formatBytes(item.size)}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] ${isStore ? 'bg-white text-black font-bold' : 'bg-[#111111] text-[#888888] border border-[#333333]'}">
+                                ${isStore ? 'STORE (OK)' : 'DEFLATE (Сжат!)'}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-right">
+                            <button onclick='extractSingleArchiveFile(${JSON.stringify(item.path)})' class="px-3 py-1 rounded bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">
+                                Скачать
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Извлечение читаемых ASCII и UTF-16LE строк из бинарного AndroidManifest.xml
+        async function extractManifestStrings(zip) {
+            const entry = zip.file('AndroidManifest.xml');
+            if (!entry) {
+                manifestExtractedStrings = ['Файл AndroidManifest.xml отсутствует в архиве.'];
+                filterManifestStrings();
+                return;
+            }
+
+            const bytes = new Uint8Array(await entry.async('uint8array'));
+            const stringsSet = new Set();
+
+            // 1. Поиск ASCII строк длиной >= 4 символов
+            let asciiBuf = '';
+            for (let i = 0; i < bytes.length; i++) {
+                const c = bytes[i];
+                if (c >= 32 && c <= 126) {
+                    asciiBuf += String.fromCharCode(c);
+                } else {
+                    if (asciiBuf.length >= 4) stringsSet.add(asciiBuf);
+                    asciiBuf = '';
+                }
+            }
+            if (asciiBuf.length >= 4) stringsSet.add(asciiBuf);
+
+            // 2. Поиск UTF-16LE строк (стандартный string pool в AXML)
+            let utf16Buf = '';
+            for (let i = 0; i < bytes.length - 1; i += 2) {
+                const lo = bytes[i];
+                const hi = bytes[i + 1];
+                if (hi === 0 && lo >= 32 && lo <= 126) {
+                    utf16Buf += String.fromCharCode(lo);
+                } else {
+                    if (utf16Buf.length >= 4) stringsSet.add(utf16Buf);
+                    utf16Buf = '';
+                }
+            }
+            if (utf16Buf.length >= 4) stringsSet.add(utf16Buf);
+
+            manifestExtractedStrings = Array.from(stringsSet);
+            filterManifestStrings();
+        }
+
+        function filterManifestStrings() {
+            const query = (document.getElementById('manifest-filter-input')?.value || '').toLowerCase().trim();
+            const box = document.getElementById('manifest-strings-box');
+            const filtered = query
+                ? manifestExtractedStrings.filter(s => s.toLowerCase().includes(query))
+                : manifestExtractedStrings;
+
+            if (filtered.length === 0) {
+                box.innerHTML = '<div class="text-[#888888]">Совпадений не найдено.</div>';
+                return;
+            }
+
+            box.innerHTML = filtered.slice(0, 500).map(str => {
+                const isHighlight = str.includes('permission') || str.includes('com.') || str.includes('Activity') || str.includes('android.');
+                return `<div class="${isHighlight ? 'text-white font-semibold' : 'text-[#888888]'} break-all py-0.5 border-b border-[#111111]">${escapeHtml(str)}</div>`;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function renderAllArchiveFiles() {
+            const query = (document.getElementById('archive-search-input')?.value || '').toLowerCase().trim();
+            const tbody = document.getElementById('inspect-all-tbody');
+            const list = query
+                ? inspectedEntries.filter(e => e.path.toLowerCase().includes(query))
+                : inspectedEntries;
+
+            tbody.innerHTML = list.slice(0, 300).map(item => `
+                <tr class="hover:bg-[#111111] transition">
+                    <td class="py-2 px-3 text-neutral-200 break-all">${item.path}</td>
+                    <td class="py-2 px-3 text-[#888888] whitespace-nowrap">${formatBytes(item.size)}</td>
+                    <td class="py-2 px-3 text-right">
+                        <button onclick='extractSingleArchiveFile(${JSON.stringify(item.path)})' class="px-2.5 py-1 rounded bg-[#111111] hover:bg-white hover:text-black text-white border border-[#333333] transition">
+                            Извлечь
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function extractSingleArchiveFile(filePath) {
+            if (!inspectedZip) return;
+            const entry = inspectedZip.file(filePath);
+            if (!entry) return;
+
+            const blob = await entry.async('blob');
+            const fileName = filePath.split('/').pop() || 'extracted_file';
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Файл извлечён', `${fileName} (${formatBytes(blob.size)})`);
+        }
+
+        // ==========================================
+        // 4. ВКЛАДКА 3: ADB КОМАНДЫ
+        // ==========================================
+        function applyAdbPreset(pkg) {
+            document.getElementById('adb-pkg').value = pkg;
+            renderAdbCards();
+            showToast('Пресет применён', pkg);
+        }
+
+        function renderAdbCards() {
+            const pkg = document.getElementById('adb-pkg')?.value.trim() || 'com.AnotherAxiom.GorillaTag';
+            const ip = document.getElementById('adb-ip')?.value.trim() || '192.168.1.100:5555';
+            const shortName = pkg.split('.').pop() || 'game';
+            const patchedApk = `patched_${shortName}.apk`;
+
+            const categories = [
+                {
+                    title: 'Wireless ADB (Беспроводное подключение)',
+                    items: [
+                        { label: 'Проверить подключённые шлемы', cmd: 'adb devices -l', sim: 'List of devices attached\n1WMHH829104521         device product:hollywood model:Quest_3' },
+                        { label: 'Включить TCP/IP порт 5555 по кабелю', cmd: 'adb tcpip 5555', sim: 'restarting in TCP mode port: 5555' },
+                        { label: 'Подключиться к Quest по Wi-Fi', cmd: `adb connect ${ip}`, sim: `connected to ${ip}` }
+                    ]
+                },
+                {
+                    title: 'Установка / Удаление APK',
+                    items: [
+                        { label: 'Удалить оригинал игры (из-за смены подписи)', cmd: `adb uninstall ${pkg}`, sim: 'Success' },
+                        { label: 'Установить пропатченный APK', cmd: `adb install -r "${patchedApk}"`, sim: 'Performing Streamed Install\nSuccess' },
+                        { label: 'Принудительно перезапустить приложение', cmd: `adb shell am force-stop ${pkg} && adb shell monkey -p ${pkg} 1`, sim: 'Events injected: 1' }
+                    ]
+                },
+                {
+                    title: 'Загрузка модов и логов Logcat',
+                    items: [
+                        { label: 'Логи нативных библиотек, Unity и крашей', cmd: 'adb logcat -s Unity AndroidRuntime:E DEBUG:V', sim: 'I/Unity   ( 5412): Native library loaded successfully.' },
+                        { label: 'Отправить .so файл в директорию ModData', cmd: `adb push mod.so /sdcard/ModData/${pkg}/Mods/`, sim: 'mod.so: 1 file pushed, 0 skipped. 44.1 MB/s' },
+                        { label: 'Очистить буфер логов перед запуском', cmd: 'adb logcat -c', sim: '[OK] Logcat ring buffer cleared.' }
+                    ]
+                },
+                {
+                    title: 'Права доступа и хранилище',
+                    items: [
+                        { label: 'Разрешить полный доступ к хранилищу (Scoped Storage)', cmd: `adb shell appops set ${pkg} MANAGE_EXTERNAL_STORAGE allow`, sim: '[OK] MANAGE_EXTERNAL_STORAGE set to allow' },
+                        { label: 'Выдать права чтения и записи внешних файлов', cmd: `adb shell pm grant ${pkg} android.permission.READ_EXTERNAL_STORAGE && adb shell pm grant ${pkg} android.permission.WRITE_EXTERNAL_STORAGE`, sim: '[OK] Storage permissions granted.' },
+                        { label: 'Создать папку ModData для пакета', cmd: `adb shell mkdir -p /sdcard/ModData/${pkg}/Mods`, sim: `[OK] Directory /sdcard/ModData/${pkg}/Mods created.` }
+                    ]
+                }
+            ];
+
+            const grid = document.getElementById('adb-categories-grid');
+            grid.innerHTML = categories.map(cat => `
+                <div class="mono-card rounded-xl p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-[#222222] pb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-white">${cat.title}</h3>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-[#111111] text-[#888888] border border-[#222222]">${cat.items.length}</span>
+                    </div>
+                    <div class="space-y-3">
+                        ${cat.items.map(item => `
+                            <div class="bg-black border border-[#222222] rounded-lg p-3.5 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs text-neutral-300 font-medium">${item.label}</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button onclick='simulateAdbTerminal(${JSON.stringify(item.cmd)}, ${JSON.stringify(item.sim)})' class="px-2.5 py-1 rounded bg-[#111111] hover:bg-[#1e1e1e] text-white border border-[#333333] text-[11px] font-mono transition">
+                                            Тест в консоли
+                                        </button>
+                                        <button onclick='copyText(${JSON.stringify(item.cmd)}, this)' class="px-2.5 py-1 rounded bg-white hover:bg-neutral-200 text-black text-[11px] font-mono font-bold transition">
+                                            Копировать
+                                        </button>
+                                    </div>
+                                </div>
+                                <code class="block text-xs font-mono text-white bg-[#111111] border border-[#222222] px-2.5 py-2 rounded overflow-x-auto whitespace-nowrap">${escapeHtml(item.cmd)}</code>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function simulateAdbTerminal(cmd, output) {
+            const box = document.getElementById('adb-terminal-log');
+            const cmdLine = document.createElement('div');
+            cmdLine.className = 'text-white font-bold';
+            cmdLine.textContent = `$ ${cmd}`;
+            box.appendChild(cmdLine);
+
+            const outLine = document.createElement('pre');
+            outLine.className = 'text-[#888888] whitespace-pre-wrap pl-2.5 border-l-2 border-white';
+            outLine.textContent = output;
+            box.appendChild(outLine);
+
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function runManualAdbInput(e) {
+            e.preventDefault();
+            const input = document.getElementById('adb-cli-input');
+            const val = input.value.trim();
+            if (!val) return;
+            input.value = '';
+            simulateAdbTerminal(val, `[ADB] Выполнено "${val}" (exit code 0)`);
+        }
+
+        // Инициализация
+        window.addEventListener('DOMContentLoaded', () => {
+            bindDropzone('dropzone-apk', files => handleApkFile(files[0]));
+            bindDropzone('dropzone-so', files => handleSoFiles(files));
+            bindDropzone('dropzone-inspect', files => inspectArchiveFile(files[0]));
+            renderAdbCards();
+        });
+    </script>
+</body>
+</html>
